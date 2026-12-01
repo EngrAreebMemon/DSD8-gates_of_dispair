@@ -1,0 +1,50 @@
+NAME: AREEB UR REHMAN MEMON
+CMS ID : 033-23-0011
+BE-EE(7TH SEMESTER)
+
+
+CODE:
+LocalParam = S0=2'b00,s1 =2'b01,s2= 2'b10
+reg[2:0] State,Up_State,Down_State
+
+//Process 1 State _Register
+
+always@(Posedgeclk) Begin
+  if (rst) state<=S0
+    else State<= Up_State;
+End
+
+//Process 2 
+always @ (*) begin
+  case(state)
+    S0; Up_State =in? S0:S1;
+    s0; Down_State =in? S0;
+    s0; State =in? s0;
+    s1; Up_State = in? s1:s2;
+    s1; Down_State=in? s1:s0;
+    s1; State=in? S1;
+    s2; Up_State =in? s2;
+    s2; Down_State =in? s2:s1;
+    s2; State = in? s2;
+    end case
+      end
+      
+// Process 3      
+always @ (*) begin
+  detected = 2'b00
+  case(state)
+    s2; if (in)
+      detected = 2'b01
+  case(Up_State)
+    s3; if (in)
+  detected = 2'b10
+      case(Down_State)
+   default
+   end case
+     end
+          
+    
+    
+  
+  
+      
