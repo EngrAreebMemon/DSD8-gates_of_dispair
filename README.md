@@ -6,6 +6,8 @@ The accelerator implements signed multiply-accumulate (MAC), zero skipping, 24-b
 
 A second, coexisting workload — a 4-class CNN driven through a sim-only streaming peripheral — runs on the same unmodified CPU/accelerator hardware; see [CNN multi-class extension](#cnn-multi-class-extension-cnn).
 
+[Project Website](https://hamadbijarani.github.io/projects/sem-7/dsd8-processor.html)
+
 ## Current verified results
 
 | Check                                 | Result                                          |
