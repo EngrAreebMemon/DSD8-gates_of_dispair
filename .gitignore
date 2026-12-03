@@ -17,7 +17,6 @@ tests/cnn/
 .novywave
 
 # Personal docs and local-only material
-doc/
 .git/
 PROJECT_DOCUMENTATION_AND_REPORT.md
 STUDENT_GUIDE.md
