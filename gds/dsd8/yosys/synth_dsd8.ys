@@ -1,0 +1,7 @@
+read_verilog rtl/*.v
+hierarchy -check -top dsd8_top
+synth -top dsd8_top -flatten
+opt_clean -purge
+tee -o synth_stat.txt stat
+write_verilog -noattr -noexpr -nohex -nodec dsd8_top_synth.v
+show -format dot -prefix dsd8_top_overview dsd8_top

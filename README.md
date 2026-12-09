@@ -41,7 +41,11 @@ The complete system on one sheet, with:
 
 The CPU's I/O bus (`io_port`, `io_wdata`, `io_rd`, `io_wr`) runs across the sheet through U3 into U4. The responses wire back to the CPU.
 
+(see Figure 1)
+
 [![DSD-8 system schematic](doc/images/system_schematic.png)](doc/schematics/DSD8_System_Schematic_A2.pdf)
+
+*Figure 1. DSD-8 system schematic.*
 
 ### Results at a glance
 
@@ -94,6 +98,21 @@ DSD-8 is deliberately small:
 - sixteen opcodes in five 16-bit instruction formats;
 - four condition flags (Z, N, C, V);
 - no multiply, stack or add-immediate.
+
+### Instruction-set summary (frozen)
+
+**Format.** 16-bit instructions; opcode `[15:12]`. **5 formats:** **R** (`rd`,`rs1`,`rs2`); **I** (`rd`,`imm8`); **M** (`rd`,`rs1`); **J** (`cond`,`addr9`); **P** (`rd/rs`,`io_dir`,`port`). Registers `R0..R7`. Flags **Z N C V**. **R** immediates unsigned `0..255` (encode negative int8 two's-complement); `MOV`/`NOT` assembler pseudo ops. 
+
+| Op | Instr | Meaning | Op | Instr | Meaning |
+|--:|---|---|--:|---|---|
+| `0x0` | `NOP` | no operation | `0x8` | `XOR` | bitwise xor + flags |
+| `0x1` | `LDI` | `rd ← imm8` | `0x9` | `SHL` | shift left + flags |
+| `0x2` | `LD` | `rd ← DMEM[R[rs1]]` | `0xA` | `SHR` | shift right + flags |
+| `0x3` | `ST` | `DMEM[R[rs1]] ← rs2` | `0xB` | `CMP` | compare + flags |
+| `0x4` | `ADD` | `rd ← rs1+rs2` + flags | `0xC` | `JMP` | jump `addr9` |
+| `0x5` | `SUB` | `rd ← rs1-rs2` + flags | `0xD` | `Bcc` | `BEQ/BNE/BCS/BCC/BMI/BPL/BVS/BVC` |
+| `0x6` | `AND` | bitwise and + flags | `0xE` | `IN`/`OUT` | I/O + `io_ready` |
+| `0x7` | `OR` | bitwise or + flags | `0xF` | `HLT` | halt |
 
 That makes it easy to understand completely, but slow at arithmetic-heavy work. This weakness motivated our additional part: a hardware MAC accelerator reached through ordinary IN/OUT instructions.
 
@@ -207,7 +226,11 @@ The architecture is frozen by the specification and is identical for every team.
 | Structure (R12, R13, R22, R23) | eleven named modules with frozen ports; one trace line per retired instruction |
 | Verification (R24, R25) | unit TB for every module; >= 10,000 random ALU vectors with corner coverage |
 
+(see Figure 2)
+
 <p align="center"><img src="doc/images/instruction_formats.png" alt="Instruction formats" width="700"></p>
+
+*Figure 2. Instruction formats.*
 
 | Op | Instruction | Operation | Flags |
 | :-: | --- | --- | :-: |
@@ -243,7 +266,11 @@ The architecture is frozen by the specification and is identical for every team.
 
 Neural-network inference is dominated by multiply-accumulate operations, and DSD-8 has no multiply instruction: even the specification's 13 x 7 example retires 51 instructions. Our additional part is a hardware MAC engine on the existing I/O bus, reached with ordinary OUT/IN instructions, with **no change to the instruction set**.
 
+(see Figure 3)
+
 <p align="center"><img src="doc/images/nn_accelerator.png" alt="NN accelerator datapath" width="800"></p>
+
+*Figure 3. NN accelerator datapath.*
 
 **Hardware** (`rtl/nn_accel.v`, `nn_mac_pipe.v`, `nn_act.v`, `nn_lut_rom.v`):
 
@@ -267,6 +294,55 @@ Neural-network inference is dominated by multiply-accumulate operations, and DSD
 | `0x5C` / `0x5D` | `NN_SKIPCNT` / `NN_MACCNT` | R | skipped / executed MACs |
 | `0x5F` | `NN_KEY` | R/W | write `0xA5` to unlock; read busy/unlocked |
 
+### MAC structure in hardware (clock level)
+
+`nn_mac_pipe` is a **3-stage signed int8 multiply-accumulate pipeline** (see Figure 3 and Figure 9), not a software multiply. One `start` pulse carries one `(a,w)` pair into stage 1; pairs can enter back-to-back while pipeline is busy, subject to `io_ready`. `a`/`w` are **two's-complement int8**. A pair is **zero-skipped** when `a==0 || w==0`. 
+
+```
+// stage 1: capture                          stage 2: multiply              stage 3: accumulate
+a_s1 <= a;  w_s1 <= w;  v1 <= start && !zero
+prod_s2 <= $signed(a_s1) * $signed(w_s1);    v2
+acc_r   <= acc_r + {{8{prod_s2[15]}}, prod_s2};   v3   // prod_s2 sign-extended to 24 bits
+```
+Actual `prod_s2` width is **signed 16-bit**; `acc_r` is **signed 24-bit wrapping**. `clr` clears `acc_r`. `busy = v1|v2|v3`. `zero` suppresses both multiplication work and accumulation. 
+
+**Pipeline schedule (non-zero pair):**
+
+| Cycle | Stage 1 | Stage 2 | Stage 3 |
+|------:|---------|---------|---------|
+| `k`   | latch `a`,`w` | — | — |
+| `k+1` | next pair | `prod_s2 <= a_s1 * w_s1` | — |
+| `k+2` | next pair | next product | `acc_r <= acc_r + prod_s2` |
+
+### `nn_accel` drives the MAC
+
+`nn_accel` maps **OUT/IN** bytes onto `nn_mac_pipe`; no instruction-set change. 
+
+1. Write `0xA5` to `NN_KEY` (`0x5F`). 
+2. `OUT NN_A (0x50), a` latches `a_reg`. 
+3. `OUT NN_W (0x51), w` triggers one MAC with `w=io_wdata`, `a=a_reg`. `mac_start = unlocked && io_wr && io_ready && port==0x51 && !zero`. 
+4. `zero = (a_reg==0) || (w==0)`. Zero pairs are counted in `NN_SKIPCNT`; non-zero in `NN_MACCNT`. 
+5. `NN_CTRL` `0x52`: bit0 `acc_clr`, bit1 clear counters. 
+6. **`NN_POSTED=0` blocking:** `NN_W` `io_ready` waits `!busy` (zero pairs are always ready); CPU can't write next pair while pipe has work. **`NN_POSTED=1` posted:** `NN_W` `io_ready=1`; `mac_start` can pulse while `busy`; no external queue is added; the pipeline accepts `start` pulses when emitted; **dependent reads** (`NN_ACC*`,`NN_QOUT`,`NN_ACT`,`NN_SKIPCNT`,`NN_MACCNT`,`NN_CTRL`,`NN_KEY`,...) remain hazard-safe. `NN_CTRL` `io_ready` waits `!busy`. `NN_ACC*`/`NN_QOUT`/`NN_ACT` wait `!busy`. 
+
+### Requantization + activation (`nn_act` + `nn_lut_rom`)
+
+```
+shifted = $signed(acc) >>> shift          // shift = NN_SHIFT[3:0], 0..15
+sat     = sat8(shifted)                   // signed saturation to -128..127
+qout    = sat                             // NN_QOUT
+act     = LUT[NN_LUT_SEL][sat]            // NN_ACT; also direct LUT read NN_LUT_IDX/NN_LUT_VAL
+```
+**LUT banks** `0` ReLU, `1` sigmoid (scaled), `2` offset-binary identity, `3` tanh. LUTs are **ROM**, generated; not trained hardware; no floating point. 
+
+### How MACs build NN inference
+
+- **Dot product / FC layer:** `acc` accumulates `Σ a_i·w_i`; `NN_CTRL` clears accumulator; stream `NN_A`,`NN_W`; `NN_W` adds `a_i·w_i`. Then `NN_QOUT`/`NN_ACT` read output. 
+- **ReLU/sigmoid/tanh** etc. activation uses `NN_LUT_SEL`. **Requantization** uses power-of-two `NN_SHIFT`. 
+- **Small MLP** verified: **4-6-3 int8 Iris**; `a0`/`a2`/`a4`; **4-class CNN** `8x8→conv3x3→ReLU→maxpool→FC`; `a0`/`a2`. 
+- **Fewer cycles:** hardware MAC + pipeline + **zero-skipping** + LUT + **unrolled** (`a4`) vs software repeated-addition/shift-add; verified **39.7x/22.5x** MLP, **20.8x/13.7x** CNN vs this project's baselines. **Not** vs GPU/CPU. 
+- **Scope** per earlier checks: not all NNs; needs int8 + supported activations + MAC-dominated inference + enough data; no training; no float; no outside required for original inside-box accelerator. 
+
 ---
 
 ## 7. Process of Development
@@ -279,9 +355,17 @@ Neural-network inference is dominated by multiply-accumulate operations, and DSD
 
 Instructions that need no memory or I/O skip states.
 
+(see Figure 4)
+
 ![DSD-8 block diagram](doc/images/block_diagram.png)
 
+*Figure 4. DSD-8 block diagram.*
+
+(see Figure 5)
+
 ![Control-unit state machine; red transitions assert retire](doc/images/control_fsm.png)
+
+*Figure 5. Control-unit state machine; red transitions assert retire.*
 
 **Control-signal table** (F FETCH, D DECODE, E EXECUTE, M MEM_IO, WB WRITEBACK; `*` repeats while `io_ready = 0`):
 
@@ -326,7 +410,11 @@ Instructions that need no memory or I/O skip states.
 | buttons | `0x01` |
 | UART | `0x21` |
 
+(see Figure 6)
+
 ![The ways input reaches DSD-8](doc/images/input_paths.png)
+
+*Figure 6. The ways input reaches DSD-8.*
 
 ---
 
@@ -358,7 +446,11 @@ The port lists were frozen, so each owner built and unit-tested their modules in
 6. **IN and OUT:** the handshake, first with zero-wait ports, then with SLOW_ECHO's random stalls.
 7. **Whole programs:** the specification samples, then our directed suite.
 
+(see Figure 7)
+
 ![Verification flow used at every integration step](doc/images/verification_flow.png)
+
+*Figure 7. Verification flow used at every integration step.*
 
 ### Gate-level implementation
 
@@ -374,7 +466,41 @@ The verified RTL was rebuilt as a **structural gate-level netlist** ([`gate_leve
 | I/O bus (excluding accelerator) | 224 | 24 |
 | **Whole CPU** | **5,238** | **361** |
 
+(see Figure 8)
+
 [![Gate-level ALU, sheet 4 of 8](doc/images/gate_level_alu.png)](doc/schematics/DSD8_Gate_Level_Schematics.pdf)
+
+*Figure 8. Gate-level ALU, sheet 4 of 8.*
+
+### Yosys RTL synthesis (applied)
+
+Synthesis was run, not only lint/simulation. Using a **synthesizable** `instr_memory` copy (constant `$readmemh`; `$value$plusargs` gated to simulation `ifndef SYNTHESIS`), full `dsd8_top` was synthesized with **Yosys 0.71+** (`yosys`; LibreLane bundles Yosys 0.62 for GDS-II): 
+
+```yosys
+read_verilog rtl/*.v
+hierarchy -check -top dsd8_top
+synth -top dsd8_top -flatten
+opt_clean -purge
+tee -o synth_stat.txt stat
+write_verilog -noattr -noexpr -nohex -nodec dsd8_top_synth.v
+show -format dot -prefix dsd8_top_overview dsd8_top
+```
+
+Reproducible script `gds/dsd8/yosys/synth_dsd8.ys`. Artifacts (also verified `make lint`, `make test`, `make conformance`): `gds/dsd8/yosys/yosys_synth.log`, `synth_stat.txt`, `dsd8_top_synth.v`. 
+- **Original `make lint`** uses Verilator `-Wall`. 
+- **Yosys `synth`** reports no inferred latches; `design__inferred_latch__count=0`. 
+- **Output gate-level netlist** `dsd8_top_synth.v`. 
+- Synthesis counts shown in `synth_stat.txt`. 
+
+**MAC synthesis diagram.** The `nn_mac_pipe` synthesized logic diagram (rendered by Yosys `show` + Graphviz from `proc; opt`) shows stage-1 registers → `$mul` → `prod_s2` → `$add`/`acc_r`, `v1/v2/v3`, `a_s1/w_s1`, `prod_s2`, `acc_r`, `clr`, `start`, `a`,`w`, `zero`. 
+
+(see Figure 9)
+
+![Yosys-synthesized `nn_mac_pipe` logic diagram](doc/images/yosys_nn_mac_pipe.png)
+
+*Figure 9. Yosys-synthesized `nn_mac_pipe` logic diagram.*
+
+**GDS-II** `dsd8_top` then uses Nix + LibreLane + sky130A `scripts/run_gds.sh`; final `gds/dsd8/final_gds/dsd8_top.gds`, `metrics.json`; DRC/LVS/antenna PASSED. Full GDS-II stage-by-stage commands in `GDS-II_GUIDE.md`. 
 
 ---
 
@@ -395,7 +521,11 @@ The waveforms below are plotted from a cycle-by-cycle dump of the RTL running th
 
 ### LDI, ADD and CMP
 
+(see Figure 10)
+
 ![LDI, ADD and CMP](doc/images/wave_alu.png)
+
+*Figure 10. LDI, ADD and CMP.*
 
 - **FETCH:** loads the IR and increments the PC.
 - **LDI:** writes `imm8` in WRITEBACK.
@@ -404,7 +534,11 @@ The waveforms below are plotted from a cycle-by-cycle dump of the RTL running th
 
 ### Conditional branches
 
+(see Figure 11)
+
 ![BEQ taken, BNE not taken](doc/images/wave_branch.png)
+
+*Figure 11. BEQ taken, BNE not taken.*
 
 - **BEQ:** Z = 1, so `pc_load` fires and the PC jumps from `005` to `006`.
 - **BNE:** not taken, so `pc_en` stays low.
@@ -413,14 +547,22 @@ Branches never change the flags.
 
 ### Data memory: ST then LD
 
+(see Figure 12)
+
 ![ST and LD](doc/images/wave_mem.png)
+
+*Figure 12. ST and LD.*
 
 - **ST:** port 2 is switched to rd for the store data; `mem_we` pulses in MEM_IO, where ST retires.
 - **LD:** takes 5 cycles; the read data is selected in WRITEBACK.
 
 ### I/O with a slow peripheral
 
+(see Figure 13)
+
 ![OUT and IN with io_ready stalls](doc/images/wave_io.png)
+
+*Figure 13. OUT and IN with io_ready stalls.*
 
 - **OUT:** holds `io_wr`, the port and the data while SLOW_ECHO keeps `io_ready` low. Nothing commits until ready.
 - **IN:** writes R6 in the ready cycle itself.
@@ -429,7 +571,11 @@ Here OUT waited 6 extra cycles and IN waited 8.
 
 ### JMP and HLT
 
+(see Figure 14)
+
 ![JMP and HLT](doc/images/wave_jmp.png)
+
+*Figure 14. JMP and HLT.*
 
 - **JMP:** loads `addr9` in EXECUTE.
 - **HLT:** retires in DECODE and reloads its own address, so the PC holds `00E` with `halted` high.
@@ -586,7 +732,11 @@ Across **1,900 programs**, our RTL matched the reference with **0 mismatches**. 
 
 ## 14. Performance Analysis: CPI, Bottlenecks and Improvements
 
+(see Figure 15)
+
 <p align="center"><img src="doc/images/cpi_class.png" alt="CPI by instruction class" width="650"></p>
+
+*Figure 15. CPI by instruction class.*
 
 | Class | Cycles |
 | --- | :-: |
@@ -600,7 +750,11 @@ A program's CPI is the mix-weighted mean of these. Measured from reset release t
 - **3.29 to 4.29** without slow I/O: control-heavy code sits at the low end, memory-heavy code at the high end;
 - **7.36** with SLOW_ECHO, where each transfer waited up to 7 cycles.
 
+(see Figure 16)
+
 <p align="center"><img src="doc/images/cpi_programs.png" alt="Measured CPI per program" width="650"></p>
+
+*Figure 16. Measured CPI per program.*
 
 ### Bottlenecks
 
@@ -683,7 +837,11 @@ switches=0x12 buttons=0x01 -> LEDs=0x13 (00010011) 7-seg="13"
 switches=0xa5 buttons=0x00 -> LEDs=0xa5 (10100101) 7-seg="A5"
 ```
 
+(see Figure 17)
+
 ![A switch change travelling through the processor](doc/images/wave_input.png)
+
+*Figure 17. A switch change travelling through the processor.*
 
 The switches change at cycle 1. In the MEM_IO cycle of `IN R1, 0x00` (cycle 20), R1 becomes `0x05`, and `OUT 0x02` drives the LEDs at cycle 33.
 
@@ -698,7 +856,11 @@ An 11-instruction program unlocks the accelerator, computes 3 x 4 and writes `0x
 | Iris | 4-6-3 MLP | 22 / 23 (95.65%) | 230 | all traces match; **40.0x** faster than software |
 | MNIST digits 0-3 | 3x3 conv x4, max-pool, FC 36x4 | 62 / 64 (96.9%) | 256 | all traces match; **21.8x** faster than software |
 
+(see Figure 18)
+
 ![Accelerator speedup](doc/images/speedup.png)
+
+*Figure 18. Accelerator speedup.*
 
 <details>
 <summary>Iris MLP cycle counts per variant</summary>

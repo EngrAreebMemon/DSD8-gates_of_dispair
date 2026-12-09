@@ -1,0 +1,17 @@
+VIDEO GUIDELINES (DSD-8 project)
+================================
+
+Format
+- ~10 minutes; self-explanatory; simple language + technical lingo.
+- PowerPoint explained part-by-part; teams of three.
+- Webcam/presenter video in lower-left corner; square or circular; not covering slide content.
+- Figures numbered + captioned + referred in text; adequate illustration; waveform/clock-cycle + nitty-gritty.
+
+Content checklist
+- Introduction; team + delegation.
+- Baseline DSD-8 operation + ISA; FSM; timing.
+- Submodules + I/O.
+- Add-on: NN accelerator; MAC structure + NN engine.
+- `nn_mac_pipe`, `nn_accel`, `nn_act`, `nn_lut_rom`; `NN_A`,`NN_W`, `acc`, zero-skip, requant, LUT, `NN_POSTED`.
+- Yosys RTL synthesis + GDS-II (LibreLane + sky130A) if covering chip design.
+- Verification + results; performance; bottlenecks; lessons; references.
