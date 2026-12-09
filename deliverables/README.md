@@ -3,6 +3,7 @@
 | Deliverable | Where | Notes |
 | --- | --- | --- |
 | Project report (Word) | [`report/DSD8_Processor_Project_Report_v4.docx`](report/DSD8_Processor_Project_Report_v4.docx) | Same content and numbers as the Markdown report. Update the table of contents in Word before exporting a PDF. |
+| Plain-language guide | [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) · [`PROJECT_GUIDE.pdf`](PROJECT_GUIDE.pdf) | The whole project explained simply, with figures, a self-check quiz and a glossary. The PDF is made from the Markdown. |
 | Project report (Markdown) | [`../README.md`](../README.md) | The repository README is the full report. |
 | Website | [`website/dsd8-processor.html`](website/dsd8-processor.html) | Offline copy of the live page, <https://hamadbijarani.github.io/projects/sem-7/dsd8-processor.html>. Open it in a browser; it needs no other files. |
 | GitHub repository | <https://github.com/iraslav/DSD8-gates_of_dispair> | RTL, testbenches, tests, tools and documentation. |
