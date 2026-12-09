@@ -20,3 +20,6 @@ tests/cnn/
 .git/
 PROJECT_DOCUMENTATION_AND_REPORT.md
 STUDENT_GUIDE.md
+
+# Video script: kept local, not committed
+/deliverables/video/
