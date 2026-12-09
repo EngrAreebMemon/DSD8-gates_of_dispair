@@ -45,13 +45,9 @@ The outside world (switches, buttons, LEDs, a 7-segment display, a serial port) 
 
 **Our novelty.** An int8 neural-network accelerator added to DSD-8 as an I/O peripheral. It has a pipelined multiply-accumulate unit with zero-skipping and a lookup-table activation, all attached through the existing `io_ready` handshake. The ISA, core and conformance tests remain the same, and we measure the speedup against a software shift-and-add baseline.
 
-(see Figure 1)
-
 <p align="center"><img src="doc/images/cpu_animation.gif" alt="Clock-by-clock animation of DSD-8 running a program" width="720"></p>
 
 *Figure 1. DSD-8 running `sim/timing_demo.asm`, one frame per clock cycle. Highlighted blocks are the ones working in that cycle, and the strip at the bottom shows every cycle so far (red outline = an instruction finished). Generated from the RTL simulation by `scripts/make_figures.py`.*
-
-(see Figure 2)
 
 [![Baseline DSD-8 and the accelerator add-on](doc/images/baseline_addon.png)](doc/images/baseline_addon.png)
 
@@ -76,8 +72,6 @@ The complete system on one sheet, with:
 - the accelerator **U4**.
 
 The CPU's I/O bus (`io_port`, `io_wdata`, `io_rd`, `io_wr`) runs across the sheet through U3 into U4. The responses wire back to the CPU.
-
-(see Figure 3)
 
 [![DSD-8 system schematic](doc/images/system_schematic.png)](doc/schematics/DSD8_System_Schematic_A2.pdf)
 
@@ -259,8 +253,6 @@ The add-on: port decode and lock, the three-stage MAC pipeline with zero-skip, r
 6. **IN and OUT:** the handshake, first with zero-wait ports, then with SLOW_ECHO's random stalls.
 7. **Whole programs:** the specification samples, then our directed suite.
 
-(see Figure 4)
-
 ![Verification flow used at every integration step](doc/images/verification_flow.png)
 
 *Figure 4. Verification flow used at every integration step.*
@@ -296,8 +288,6 @@ Yosys also synthesises the RTL to generic cells, which separates the baseline fr
 | `io_bus` without the accelerator (`NN_ENABLE = 0`) | 104 | 24 |
 | `nn_accel` (add-on) | 1,979 | 98 |
 
-(see Figure 5)
-
 [![Gate-level ALU, sheet 4 of 8](doc/images/gate_level_alu.png)](doc/schematics/DSD8_Gate_Level_Schematics.pdf)
 
 *Figure 5. Gate-level ALU, sheet 4 of 8.*
@@ -323,8 +313,6 @@ Reproducible script `gds/dsd8/yosys/synth_dsd8.ys`. Artifacts (also verified `ma
 - Synthesis counts shown in `synth_stat.txt`. 
 
 **MAC synthesis diagram.** The `nn_mac_pipe` synthesized logic diagram (rendered by Yosys `show` + Graphviz from `proc; opt`) shows stage-1 registers → `$mul` → `prod_s2` → `$add`/`acc_r`, `v1/v2/v3`, `a_s1/w_s1`, `prod_s2`, `acc_r`, `clr`, `start`, `a`,`w`, `zero`. 
-
-(see Figure 6)
 
 ![Yosys-synthesized `nn_mac_pipe` logic diagram](doc/images/yosys_nn_mac_pipe.png)
 
@@ -449,8 +437,6 @@ The architecture is frozen by the specification and is identical for every team.
 | Structure (R12, R13, R22, R23) | eleven named modules with frozen ports; one trace line per retired instruction |
 | Verification (R24, R25) | unit TB for every module; >= 10,000 random ALU vectors with corner coverage |
 
-(see Figure 7)
-
 <p align="center"><img src="doc/images/instruction_formats.png" alt="Instruction formats" width="700"></p>
 
 *Figure 7. Instruction formats.*
@@ -518,8 +504,6 @@ The architecture is frozen by the specification and is identical for every team.
 
 Neural-network inference is dominated by multiply-accumulate operations, and DSD-8 has no multiply instruction: even the specification's 13 x 7 example retires 51 instructions. Our additional part is a hardware MAC engine on the existing I/O bus, reached with ordinary OUT/IN instructions, with **no change to the instruction set**.
 
-(see Figure 8)
-
 <p align="center"><img src="doc/images/nn_accelerator.png" alt="NN accelerator datapath" width="800"></p>
 
 *Figure 8. NN accelerator datapath.*
@@ -548,7 +532,7 @@ Neural-network inference is dominated by multiply-accumulate operations, and DSD
 
 ### MAC structure in hardware (clock level)
 
-`nn_mac_pipe` is a **3-stage signed int8 multiply-accumulate pipeline** (see Figure 8 and Figure 6), not a software multiply. One `start` pulse carries one `(a,w)` pair into stage 1; pairs can enter back-to-back while pipeline is busy, subject to `io_ready`. `a`/`w` are **two's-complement int8**. A pair is **zero-skipped** when `a==0 || w==0`. 
+`nn_mac_pipe` is a **3-stage signed int8 multiply-accumulate pipeline**, not a software multiply. One `start` pulse carries one `(a,w)` pair into stage 1; pairs can enter back-to-back while pipeline is busy, subject to `io_ready`. `a`/`w` are **two's-complement int8**. A pair is **zero-skipped** when `a==0 || w==0`. 
 
 ```
 // stage 1: capture                          stage 2: multiply              stage 3: accumulate
@@ -618,13 +602,9 @@ So the Iris network fits entirely in DSD-8's own memories, and the CNN only fits
 
 Instructions that need no memory or I/O skip states.
 
-(see Figure 9)
-
 ![DSD-8 block diagram](doc/images/block_diagram.png)
 
 *Figure 9. DSD-8 block diagram.*
-
-(see Figure 10)
 
 ![Control-unit state machine; red transitions assert retire](doc/images/control_fsm.png)
 
@@ -673,8 +653,6 @@ Instructions that need no memory or I/O skip states.
 | buttons | `0x01` |
 | UART | `0x21` |
 
-(see Figure 11)
-
 ![The ways input reaches DSD-8](doc/images/input_paths.png)
 
 *Figure 11. The ways input reaches DSD-8.*
@@ -707,8 +685,6 @@ All six diagrams and the animation at the top of this page are drawn by [`script
 
 **The whole program, clock by clock.** 13 instructions in 61 cycles: every instruction starts with F and ends where `retire` is high.
 
-(see Figure 12)
-
 ![Whole timing_demo program](doc/images/wave_overview.png)
 
 *Figure 12. The whole `timing_demo` program, one box per clock cycle.*
@@ -740,13 +716,9 @@ python3 scripts/run_waveform.py                              # writes build/wave
 gtkwave build/waveform/dsd8_wave.vcd sim/dsd8_wave.gtkw      # accelerator view
 ```
 
-(see Figure 13)
-
 [![GTKWave, timing demo](doc/images/gtkwave_timing.png)](doc/images/gtkwave_timing.png)
 
 *Figure 13. GTKWave showing the timing demo (`state`: 0 FETCH, 1 DECODE, 2 EXECUTE, 3 MEM_IO, 4 WRITEBACK, 5 HALTED). Screenshot of GTKWave on our machine (Icarus Verilog for Windows bundle).*
-
-(see Figure 14)
 
 [![GTKWave, accelerator demo](doc/images/gtkwave_nn.png)](doc/images/gtkwave_nn.png)
 
@@ -763,8 +735,6 @@ Reading Figure 14:
 
 ### LDI, ADD and CMP
 
-(see Figure 15)
-
 ![LDI, ADD and CMP](doc/images/wave_alu.png)
 
 *Figure 15. LDI, ADD and CMP.*
@@ -775,8 +745,6 @@ Reading Figure 14:
 - **CMP:** takes 3 cycles. It writes only the flags and retires in EXECUTE. The trace takes the flags from the ALU (D3).
 
 ### Conditional branches
-
-(see Figure 16)
 
 ![BEQ taken, BNE not taken](doc/images/wave_branch.png)
 
@@ -789,8 +757,6 @@ Branches never change the flags.
 
 ### Data memory: ST then LD
 
-(see Figure 17)
-
 ![ST and LD](doc/images/wave_mem.png)
 
 *Figure 17. ST and LD.*
@@ -799,8 +765,6 @@ Branches never change the flags.
 - **LD:** takes 5 cycles; the read data is selected in WRITEBACK.
 
 ### I/O with a slow peripheral
-
-(see Figure 18)
 
 ![OUT and IN with io_ready stalls](doc/images/wave_io.png)
 
@@ -812,8 +776,6 @@ Branches never change the flags.
 Here OUT waited 6 extra cycles and IN waited 8.
 
 ### JMP and HLT
-
-(see Figure 19)
 
 ![JMP and HLT](doc/images/wave_jmp.png)
 
@@ -974,8 +936,6 @@ Across **2,000 programs** (seed 1, 257,330 retired instructions), our RTL matche
 
 ## 14. Performance Analysis: CPI, Bottlenecks and Improvements
 
-(see Figure 20)
-
 <p align="center"><img src="doc/images/cpi_class.png" alt="CPI by instruction class" width="650"></p>
 
 *Figure 20. CPI by instruction class.*
@@ -991,8 +951,6 @@ A program's CPI is the mix-weighted mean of these. Measured from reset release t
 
 - **3.00 to 4.14** without slow I/O: control-heavy code sits at the low end, memory-heavy code at the high end;
 - **7.54** with SLOW_ECHO, where each transfer waited up to 7 cycles.
-
-(see Figure 21)
 
 <p align="center"><img src="doc/images/cpi_programs.png" alt="Measured CPI per program" width="650"></p>
 
@@ -1079,8 +1037,6 @@ switches=0x12 buttons=0x01 -> LEDs=0x13 (00010011) 7-seg="13"
 switches=0xa5 buttons=0x00 -> LEDs=0xa5 (10100101) 7-seg="A5"
 ```
 
-(see Figure 22)
-
 ![A switch change travelling through the processor](doc/images/wave_input.png)
 
 *Figure 22. A switch change travelling through the processor.*
@@ -1097,8 +1053,6 @@ An 11-instruction program unlocks the accelerator, computes 3 x 4 and writes `0x
 | --- | --- | --- | --- | --- |
 | Iris | 4-6-3 MLP | 22 / 23 (95.65%) | 230 | all traces match; **22.7x** faster than shift-and-add software (40.0x vs repeated addition) |
 | MNIST digits 0-3 | 3x3 conv x4, max-pool, FC 36x4 | 62 / 64 (96.9%) | 256 | all traces match; **14.3x** faster than shift-and-add software (21.8x vs repeated addition) |
-
-(see Figure 23)
 
 ![Accelerator speedup](doc/images/speedup.png)
 
