@@ -1,4 +1,5 @@
 // nn_accel.v -- NN accelerator peripheral: decode, lock gate, hazards, stats
+// Owner: member B (Hamadullah)
 // Ports 0x50-0x5F. Locked after reset; write 0xA5 to 0x5F to unlock.
 module nn_accel #(
     parameter POSTED = 0

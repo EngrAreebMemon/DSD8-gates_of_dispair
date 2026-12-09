@@ -16,6 +16,9 @@ if ! command -v verilator >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "Linting rtl/*.v with: verilator --lint-only -Wall"
-verilator --lint-only -Wall --top-module dsd8_top rtl/*.v
+# both board tops: dsd8_top (no UART pins) and dsd8_top_uart (full system)
+for top in dsd8_top dsd8_top_uart; do
+    echo "Linting rtl/*.v (top $top) with: verilator --lint-only -Wall"
+    verilator --lint-only -Wall --top-module "$top" rtl/*.v
+done
 echo "lint: clean"

@@ -1,4 +1,5 @@
 // nn_act.v -- arithmetic requantisation, int8 saturation and LUT activation
+// Owner: member B (Hamadullah)
 module nn_act (
     input  wire [23:0] acc,
     input  wire [3:0]  shift,

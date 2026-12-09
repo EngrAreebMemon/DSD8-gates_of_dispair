@@ -1,0 +1,66 @@
+[*] GTKWave save file for the DSD-8 timing demo.
+[*] Produce the VCD first:   python3 scripts/make_figures.py
+[*] Then open:               gtkwave build/figures/timing.vcd sim/dsd8_timing.gtkw
+[*] state: 0 FETCH, 1 DECODE, 2 EXECUTE, 3 MEM_IO, 4 WRITEBACK, 5 HALTED
+[dumpfile] "build/figures/timing.vcd"
+[timestart] 0
+[size] 1500 820
+[pos] 40 40
+*-17.000000 0 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] tb_timing.
+[sst_width] 0
+[signals_width] 170
+[sst_expanded] 0
+[sst_vpaned_height] 200
+@28
+tb_timing.clk
+tb_timing.rst_n
+@24
+tb_timing.state[3:0]
+@22
+tb_timing.pc[8:0]
+tb_timing.ir[15:0]
+@28
+tb_timing.retire
+@200
+-Control
+@28
+tb_timing.pc_en
+tb_timing.pc_load
+tb_timing.rf_we
+tb_timing.flags_we
+tb_timing.mem_we
+@22
+tb_timing.wb_sel[1:0]
+@200
+-Datapath
+@22
+tb_timing.alu_result[7:0]
+tb_timing.wb_data[7:0]
+@28
+tb_timing.flags[3:0]
+@22
+tb_timing.dmem_addr[7:0]
+tb_timing.dmem_wdata[7:0]
+@200
+-I/O handshake
+@22
+tb_timing.io_port[7:0]
+tb_timing.io_wdata[7:0]
+@28
+tb_timing.io_rd
+tb_timing.io_wr
+tb_timing.io_ready
+@22
+tb_timing.io_rdata[7:0]
+@200
+-Registers
+@22
+tb_timing.r1[7:0]
+tb_timing.r3[7:0]
+tb_timing.r5[7:0]
+tb_timing.r6[7:0]
+@28
+tb_timing.halted
+[pattern_trace] 1
+[pattern_trace] 0

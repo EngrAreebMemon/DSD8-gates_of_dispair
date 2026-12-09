@@ -1,3 +1,8 @@
+// dsd8_cpu.v -- the DSD-8 core: fetch registers, datapath glue, trace outputs
+// Fetch path (IR, ir_pc, branch address):  member A (Areeb)
+// Datapath instances (register file, ALU, flags):  member B (Hamadullah)
+// Memory / I/O glue (DMEM valid bits, IN/OUT qualification):  member C (Sarang)
+// Port list is FROZEN (spec Section 7.1).
 module dsd8_cpu (
     input  wire        clk,
     input  wire        rst_n,
@@ -43,6 +48,7 @@ module dsd8_cpu (
     wire       flags_we;
     wire       ctrl_io_rd, ctrl_io_wr;
     wire [1:0] wb_sel;
+    wire       ctrl_halted, ctrl_retire, ctrl_rf_we, ctrl_mem_we;
 
     wire [8:0] pc;
     wire [8:0] branch_addr;
@@ -63,14 +69,21 @@ module dsd8_cpu (
     wire is_io  = (cur_opcode == 4'hE);
     wire is_out = is_io && io_dir;
     wire is_sh  = (cur_opcode == 4'h9 || cur_opcode == 4'hA);
+    wire is_hlt = (cur_opcode == 4'hF);
 
     wire [2:0] rf_ra2 = (is_st || is_out) ? cur_rd : (is_sh ? 3'b000 : cur_rs2);
+
+    // ---- instruction register (member A) ----
+    // Loaded only on a sequential fetch (FETCH: pc_en=1, pc_load=0). A taken
+    // JMP/Bcc or HLT also pulses pc_en, but with pc_load=1, and must not
+    // capture the word after the jump into the IR (fix R7).
+    wire ir_load = pc_en & ~pc_load;
 
     always @(posedge clk) begin
         if (!rst_n) begin
             ir <= 16'h0000;
             ir_pc <= 9'h000;
-        end else if (pc_en) begin
+        end else if (ir_load) begin
             ir <= imem_data;
             ir_pc <= pc;
         end
@@ -87,7 +100,8 @@ module dsd8_cpu (
     );
 
     assign imem_addr = pc;
-    assign branch_addr = dec_addr9;
+    // HLT reloads its own address so the PC stays on the HLT (fix R5)
+    assign branch_addr = is_hlt ? ir_pc : dec_addr9;
 
     prog_counter pc_inst (
         .clk(clk), .rst_n(rst_n),
@@ -122,12 +136,29 @@ module dsd8_cpu (
     assign dmem_addr = rd1;
     assign dmem_wdata = rd2;
 
+    wire [7:0] dmem_raw;
+
     data_memory dmem_inst (
         .clk(clk),
         .addr(dmem_addr), .we(mem_we),
         .wdata(dmem_wdata),
-        .rdata(dmem_rdata)
+        .rdata(dmem_raw)
     );
+
+    // ---- "written since reset" bits (member C, fix R4) ----
+    // The spec requires every reset to clear data memory (R6, R16), but the
+    // frozen data_memory ports have no reset. One valid bit per byte is
+    // cleared by rst_n and set by a store; an unwritten byte reads 0x00.
+    reg [255:0] dmem_valid;
+
+    always @(posedge clk) begin
+        if (!rst_n)
+            dmem_valid <= 256'd0;
+        else if (mem_we)
+            dmem_valid[dmem_addr] <= 1'b1;
+    end
+
+    assign dmem_rdata = dmem_valid[dmem_addr] ? dmem_raw : 8'h00;
 
     assign io_port  = cur_port;
     assign io_wdata = rd2;
@@ -136,12 +167,10 @@ module dsd8_cpu (
     assign retire_pc = ir_pc;
     assign retire_ir = current_ir;
 
-    wire ctrl_halted, ctrl_retire, ctrl_rf_we, ctrl_mem_we;
-
     control_unit ctrl_inst (
         .clk(clk), .rst_n(rst_n),
         .opcode(cur_opcode), .cond(dec_cond), .flags(flags_out),
-        .io_ready(io_ready), .io_dir(io_dir),
+        .io_ready(io_ready),
         .pc_en(pc_en), .pc_load(pc_load),
         .rf_we(ctrl_rf_we), .mem_we(ctrl_mem_we),
         .io_rd(ctrl_io_rd), .io_wr(ctrl_io_wr),
@@ -151,25 +180,21 @@ module dsd8_cpu (
         .retire(ctrl_retire)
     );
 
-    assign rf_we = ctrl_rf_we;
+    // ---- IN / OUT qualification (member C, fix R6) ----
+    // The control unit raises both strobes in MEM_IO; IR[8] (io_dir) keeps
+    // io_rd for IN or io_wr for OUT, and OUT never writes a register.
+    assign rf_we  = ctrl_rf_we & ~is_out;
     assign mem_we = ctrl_mem_we;
-    assign io_rd = ctrl_io_rd;
-    assign io_wr = ctrl_io_wr;
+    assign io_rd  = ctrl_io_rd & ~io_dir;
+    assign io_wr  = ctrl_io_wr &  io_dir;
     assign retire = ctrl_retire;
-
-    reg [7:0] io_rdata_lat;
-
-    always @(posedge clk) begin
-        if (ctrl_io_rd && io_ready)
-            io_rdata_lat <= io_rdata;
-    end
 
     always @(*) begin
         case (wb_sel)
             2'b00: writeback_data = alu_result;
             2'b01: writeback_data = dmem_rdata;
             2'b10: writeback_data = dec_imm8;
-            2'b11: writeback_data = io_rdata_lat;
+            2'b11: writeback_data = io_rdata;   // IN: written in the ready cycle
             default: writeback_data = alu_result;
         endcase
     end

@@ -1,3 +1,4 @@
+// Owner: member B (Hamadullah)
 module register_file (
     input  wire       clk,
     input  wire       rst_n,

@@ -1,0 +1,55 @@
+[*] GTKWave save file for the NN accelerator demo (sim/waveform_demo.asm).
+[*] Produce the VCD first:   python3 scripts/run_waveform.py
+[*] Then open:               gtkwave build/waveform/dsd8_wave.vcd sim/dsd8_wave.gtkw
+[*] state: 0 FETCH, 1 DECODE, 2 EXECUTE, 3 MEM_IO, 4 WRITEBACK, 5 HALTED
+[dumpfile] "build/waveform/dsd8_wave.vcd"
+[timestart] 0
+[size] 1500 820
+[pos] 40 40
+*-17.000000 0 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] tb_waveform.
+[treeopen] tb_waveform.probe.
+[sst_width] 0
+[signals_width] 190
+[sst_expanded] 0
+[sst_vpaned_height] 200
+@28
+tb_waveform.probe.sys.clk
+@24
+tb_waveform.probe.cpu.state[3:0]
+@22
+tb_waveform.probe.cpu.ir_pc[8:0]
+tb_waveform.probe.cpu.ir[15:0]
+@28
+tb_waveform.probe.cpu.retire
+@200
+-I/O handshake
+@22
+tb_waveform.probe.io.io_port[7:0]
+tb_waveform.probe.io.io_wdata[7:0]
+@28
+tb_waveform.probe.io.io_wr
+tb_waveform.probe.io.io_rd
+tb_waveform.probe.io.io_ready
+@22
+tb_waveform.probe.io.io_rdata[7:0]
+@200
+-NN accelerator
+@28
+tb_waveform.probe.nn.unlocked
+tb_waveform.probe.nn.mac_start
+tb_waveform.probe.nn.busy
+tb_waveform.probe.nn.pipe_valid[2:0]
+@22
+tb_waveform.probe.nn.a[7:0]
+tb_waveform.probe.nn.product[15:0]
+tb_waveform.probe.nn.acc[23:0]
+@24
+tb_waveform.probe.nn.mac_count[7:0]
+tb_waveform.probe.nn.skip_count[7:0]
+@200
+-Board
+@22
+tb_waveform.probe.sys.leds[7:0]
+@28
+tb_waveform.probe.sys.halted

@@ -1,3 +1,4 @@
+// Owner: member B (Hamadullah)
 module flags_reg (
     input  wire       clk,
     input  wire       rst_n,

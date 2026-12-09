@@ -1,3 +1,7 @@
+// control_unit.v -- six-state multi-cycle controller
+// Owner: member C (Sarang)
+// FETCH -> DECODE -> EXECUTE -> MEM_IO -> WRITEBACK, plus HALTED.
+// Port list is FROZEN (spec Section 7.1).
 module control_unit (
     input  wire       clk,
     input  wire       rst_n,
@@ -5,7 +9,6 @@ module control_unit (
     input  wire [2:0] cond,
     input  wire [3:0] flags,
     input  wire       io_ready,
-    input  wire       io_dir,
     output reg        pc_en,
     output reg        pc_load,
     output reg        rf_we,
@@ -87,11 +90,14 @@ module control_unit (
             end
 
             DECODE: begin
-                pc_en = 1'b0;
                 if (is_nop) begin
                     retire = 1'b1;
                     next_state = FETCH;
                 end else if (is_hlt) begin
+                    // HLT reloads its own address (branch_addr = ir_pc in
+                    // dsd8_cpu), so the PC keeps pointing at the HLT (fix R5)
+                    pc_en = 1'b1;
+                    pc_load = 1'b1;
                     retire = 1'b1;
                     next_state = HALTED_S;
                 end else begin
@@ -132,38 +138,32 @@ module control_unit (
                     mem_we = 1'b1;
                     retire = 1'b1;
                     next_state = FETCH;
-                end else if (is_io) begin
-                    if (io_dir) begin
-                        io_wr = 1'b1;
-                        if (io_ready) begin
-                            retire = 1'b1;
-                            next_state = FETCH;
-                        end else begin
-                            next_state = MEM_IO;
-                        end
-                    end else begin
-                        io_rd = 1'b1;
-                        if (io_ready) begin
-                            next_state = WRITEBACK;
-                        end else begin
-                            next_state = MEM_IO;
-                        end
-                    end
                 end else begin
-                    next_state = FETCH;
+                    // IN / OUT. The control unit asserts both strobes and
+                    // dsd8_cpu keeps the one selected by the decoder's io_dir
+                    // (IR[8]); the frozen port list has no io_dir (fix R6).
+                    // IN writes its register in the ready cycle itself, so
+                    // both IN and OUT take 4 cycles + wait states.
+                    io_rd  = 1'b1;
+                    io_wr  = 1'b1;
+                    wb_sel = 2'b11;
+                    if (io_ready) begin
+                        rf_we = 1'b1;          // masked for OUT in dsd8_cpu
+                        retire = 1'b1;
+                        next_state = FETCH;
+                    end else begin
+                        next_state = MEM_IO;   // stall until the device is ready
+                    end
                 end
             end
 
             WRITEBACK: begin
-                if (is_ld) begin
+                if (is_ld)
                     wb_sel = 2'b01;
-                end else if (is_io) begin
-                    wb_sel = 2'b11;
-                end else if (is_ldi) begin
+                else if (is_ldi)
                     wb_sel = 2'b10;
-                end else begin
+                else
                     wb_sel = 2'b00;
-                end
                 rf_we = 1'b1;
                 retire = 1'b1;
                 next_state = FETCH;

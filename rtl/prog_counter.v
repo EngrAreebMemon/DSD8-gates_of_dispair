@@ -1,3 +1,4 @@
+// Owner: member A (Areeb)
 module prog_counter (
     input  wire       clk,
     input  wire       rst_n,

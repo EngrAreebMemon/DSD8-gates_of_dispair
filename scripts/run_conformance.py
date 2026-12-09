@@ -79,14 +79,14 @@ def compile_and_simulate_dut(hex_path, work_dir, test_name):
 
     compile_cmd = [
         "iverilog", "-g2005", "-o", str(sim_bin),
-        f"-Ptb_dsd8.imem.IMAGE=\"{hex_path}\"",
-        f"-Ptb_dsd8.TRACE_FILE=\"{dut_trace}\"",
+        f"-Ptb_dsd8.imem.IMAGE=\"{hex_path.as_posix()}\"",
+        f"-Ptb_dsd8.TRACE_FILE=\"{dut_trace.as_posix()}\"",
     ] + sources
     r = run(compile_cmd)
     if r.returncode != 0:
         return None, f"iverilog compile failed:\n{r.stdout}{r.stderr}"
 
-    r = run(["vvp", str(sim_bin), f"+IMEM={hex_path}"])
+    r = run(["vvp", str(sim_bin), f"+IMEM={hex_path.as_posix()}"])
     if r.returncode != 0:
         return None, f"vvp simulation failed:\n{r.stdout}{r.stderr}"
 

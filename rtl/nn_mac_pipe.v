@@ -1,4 +1,5 @@
 // nn_mac_pipe.v -- 3-stage signed int8 multiply-accumulate with zero-skip
+// Owner: member B (Hamadullah)
 module nn_mac_pipe (
     input  wire        clk,
     input  wire        rst_n,

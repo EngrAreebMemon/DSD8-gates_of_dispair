@@ -1,3 +1,4 @@
+// Owner: member B (Hamadullah)
 module alu (
     input  wire [7:0] a,
     input  wire [7:0] b,

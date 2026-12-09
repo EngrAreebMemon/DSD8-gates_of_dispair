@@ -92,3 +92,18 @@ Newest entries at the bottom. One row per file change, with the reason.
 | 2026-12-09 | `README.md` | Full renumber: **18** `Figure N.` captions + `(see Figure N)`, incl `instruction_formats`, `cpi_class`, `cpi_programs`, `nn_accelerator`; contiguous + all references. |
 | 2026-12-09 | `README.md` §1 | Concise frozen **instruction-set summary**; baseline + ISA + FSM + bus + verification + synthesis + results story. |
 | 2026-12-09 | `video_guidelines.txt` | Video guidelines. |
+| 2026-12-09 | `rtl/instr_memory.v` | R1: `ifdef SYNTHESIS` loads `IMAGE` with `$readmemh`; `+IMEM=` simulation-only; unused words `0000` | Synthesisable instruction ROM (owner A) |
+| 2026-12-09 | `rtl/control_unit.v` | R5/R6: `io_dir` port removed (frozen ports restored); HLT reloads own address; non-LD/ST MEM_IO treated as I/O, IN writes in the ready cycle | Frozen port list; IN 4 cycles (owner C) |
+| 2026-12-09 | `rtl/dsd8_cpu.v` | R4 `dmem_valid` vector; R6 IN/OUT qualification; R7 `ir_load = pc_en & ~pc_load`; R5 `branch_addr = is_hlt ? ir_pc : addr9` | Reset/halt/IR fixes (owners A, C) |
+| 2026-12-09 | `rtl/seg7_driver.v`, `rtl/board_peripherals.v`, `rtl/dsd8_top_uart.v`, `rtl/dsd8_top.v` | R2/R3: hex 7-seg driver, synthesisable UART/timer/SLOW_ECHO, full board top; `dsd8_top` wraps it with `uart_rx` tied high | Board-level system (owners A, B) |
+| 2026-12-09 | `tb/tb_instr_memory.v`, `tb_reset_halt.v`, `tb_seg7_driver.v`, `tb_board_peripherals.v`, `tb_dsd8_top.v`; `tb_control_unit.v` rewritten | R10/R11: 18 unit testbenches; 128-case branch test; no internal probes, so it also runs at gate level | Old CPU fails `tb_reset_halt` with 63 errors |
+| 2026-12-09 | `tests/conformance/x01..x22_*.asm` | 22 directed programs, each checked against the reference model | 24 / 24 conformance |
+| 2026-12-09 | `scripts/run_random.py` (`make random`) | Random terminating programs, RTL trace vs `dsd8sim_nn` | 2,000 / 2,000 identical, seed 1 |
+| 2026-12-09 | `scripts/run_conformance.py`, `scripts/run_waveform.py` | Paths passed to Verilog with `as_posix()` | Back-slashes broke the runs on Windows |
+| 2026-12-09 | `sim/timing_demo.asm`, `sim/tb_timing.v`, `scripts/make_figures.py` (`make figures`) | All timing diagrams, CPI charts, the clock-cycle animation and the baseline/add-on figure regenerated from RTL simulation | Instructor feedback: updated timing diagram, animated example |
+| 2026-12-09 | `sim/dsd8_timing.gtkw`, `sim/dsd8_wave.gtkw`, `doc/images/gtkwave_*.png` | GTKWave save files and real screenshots | Instructor feedback: GTKWave |
+| 2026-12-09 | `sim/input_demo.asm`, `sim/tb_input_demo.v`, `scripts/run_input_demo.sh` (`make input_demo`) | Live switches/buttons demo | Input demo (owner B) |
+| 2026-12-09 | `doc/images/modules/*.png`, `doc/team/*`, `doc/bug_log.md`, `doc/review_fixes.md` | Per-module schematic pictures, team photo slots, bug log, review-fix write-up | Instructor feedback |
+| 2026-12-09 | `README.md` | Plain-language overview, novelty, baseline vs add-on, module section moved after the introduction, clickable module pictures, notation and decoded formats, memory budget, GTKWave, netlist, who-wrote-what, measured numbers | Instructor feedback |
+| 2026-12-09 | `rtl/*.v`, `nn/gen_lut.py` | Owner comment at the top of every RTL file | Code ownership visible per file |
+| 2026-12-09 | `Makefile`, `scripts/lint.sh`, `.github/workflows/ci.yml` | `input_demo`, `random`, `gl`, `figures` targets; lint both board tops; CI job "18 testbenches" | Consistency |

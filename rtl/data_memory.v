@@ -1,3 +1,4 @@
+// Owner: member C (Sarang)
 module data_memory (
     input  wire       clk,
     input  wire [7:0] addr,

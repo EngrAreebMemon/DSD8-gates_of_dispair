@@ -81,10 +81,10 @@ def main():
     sources += [str(ROOT / "sim" / "peripherals.v"), str(TB)]
     run([
         "iverilog", "-g2005", "-s", "tb_waveform", "-o", str(VVP),
-        f'-Ptb_waveform.VCD_FILE="{VCD}"',
+        f'-Ptb_waveform.VCD_FILE="{VCD.as_posix()}"',
         *sources,
     ])
-    run(["vvp", str(VVP), f"+IMEM={HEX}"], cwd=BUILD)
+    run(["vvp", str(VVP), f"+IMEM={HEX.as_posix()}"], cwd=BUILD)
 
     if not VCD.exists() or VCD.stat().st_size == 0:
         sys.exit("simulation completed without producing a waveform")

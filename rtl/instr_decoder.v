@@ -1,3 +1,4 @@
+// Owner: member A (Areeb)
 module instr_decoder (
     input  wire [15:0] instr,
     output wire [3:0]  opcode,
